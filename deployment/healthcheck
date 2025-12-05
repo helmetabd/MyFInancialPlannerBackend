@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+
+set -e
+php "${ROOT}/artisan" octane:status

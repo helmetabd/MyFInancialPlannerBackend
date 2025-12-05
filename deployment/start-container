@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -e
+running_migrations=${RUNNING_MIGRATIONS:-"false"}
+    echo "Container mode: HTTP"
+    if [ "${running_migrations}" = "true" ]; then
+        echo "Running migrations and seeding database ..."
+        php artisan migrate --isolated --force
+    fi
+    php artisan key:generate; \
+    php artisan storage:link; \
+    php artisan config:clear; \
+    php artisan route:clear; \
+    php artisan cache:clear; \
+    php artisan config:cache; \
+    php artisan route:cache; \
+    # php artisan optimize:clear; \
+    # php artisan optimize;
+    echo "Booting FrankenPHP Octane Server"
+    exec /usr/bin/supervisord -c /etc/supervisor/supervisord.conf 
+    # -n -l /var/log/supervisor/supervisord.log
