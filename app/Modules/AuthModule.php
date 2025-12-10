@@ -3,11 +3,13 @@
 namespace App\Modules;
 use App\Helpers\SettingsHelper;
 use App\Http\Requests\AuthForm;
+use App\Http\Requests\RegisterForm;
 use App\Http\Resources\Module\AuthableResource;
 use App\Interfaces\AuthModuleInterface;
 use App\Models\User;
 use DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthModule implements AuthModuleInterface
@@ -36,6 +38,41 @@ class AuthModule implements AuthModuleInterface
         }
         $user->last_login = now('Asia/Jakarta');
         $user->save();
+        return AuthableResource::make($user);
+    }
+
+    public function register(RegisterForm $request): AuthableResource
+    {
+        // Check if registration is allowed
+        $maintenance = (bool) SettingsHelper::get_setting_value('maintenance_mode');
+        if ($maintenance) {
+            abort(503, 'Registration is currently unavailable due to maintenance!');
+        }
+
+        // Create new user with default role (role_id = 2 for regular users)
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'phone' => $request->phone ?? null,
+            'nickname' => $request->nickname ?? null,
+            'role_id' => 3, // Default role for registered users
+            'status' => 1, // Active status
+            'settings' => json_encode([]),
+            'last_login' => now('Asia/Jakarta'),
+        ]);
+
+        // Load relationships
+        $user->load('role', 'permissions');
+
+        // Fix user privileges
+        $permissionInterface = new UserPermissionModule();
+        $permissionInterface->fix($user->id);
+
+        // Reload user with updated permissions
+        $user->refresh();
+        $user->load('role', 'permissions');
+
         return AuthableResource::make($user);
     }
     public function logout(): void
